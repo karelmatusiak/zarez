@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleDevelopmentRegion</key>
+	<string>cs</string>
+	<key>CFBundleDisplayName</key>
+	<string>Zářez</string>
+	<key>CFBundleExecutable</key>
+	<string>Zarez</string>
+	<key>CFBundleIconFile</key>
+	<string>AppIcon</string>
+	<key>CFBundleIdentifier</key>
+	<string>cz.zarez.app</string>
+	<key>CFBundleLocalizations</key>
+	<array>
+		<string>cs</string>
+		<string>en</string>
+	</array>
+	<key>CFBundleName</key>
+	<string>Zářez</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>CFBundleShortVersionString</key>
+	<string>1.5.0</string>
+	<key>CFBundleVersion</key>
+	<string>10500</string>
+	<key>LSMinimumSystemVersion</key>
+	<string>14.0</string>
+	<key>LSUIElement</key>
+	<true/>
+	<key>NSAppleEventsUsageDescription</key>
+	<string>Zářez ovládá přehrávání v aplikacích Hudba a Spotify. / Zářez controls playback in Music and Spotify.</string>
+	<key>NSAudioCaptureUsageDescription</key>
+	<string>Zářez poslouchá jen zvuk z Hudby nebo Spotify, aby ekvalizér ve výřezu skákal podle hudby. Nic se neukládá ani neodesílá. / Zářez listens only to Music or Spotify so the notch equalizer follows the music. Nothing is stored or sent.</string>
+	<key>NSBluetoothAlwaysUsageDescription</key>
+	<string>Zářez ukáže baterii AirPods a sluchátek, když se připojí. / Zářez shows your AirPods' and headphones' battery when they connect.</string>
+	<key>NSCalendarsFullAccessUsageDescription</key>
+	<string>Zářez zobrazuje dnešní události a přidává nové. / Zářez shows today's events and adds new ones.</string>
+	<key>NSCalendarsUsageDescription</key>
+	<string>Zářez zobrazuje dnešní události a přidává nové. / Zářez shows today's events and adds new ones.</string>
+	<key>NSContactsUsageDescription</key>
+	<string>Zářez připomíná jmeniny a narozeniny vašich kontaktů. / Zářez reminds you of your contacts' name days and birthdays.</string>
+	<key>NSDownloadsFolderUsageDescription</key>
+	<string>Zářez dá nově stažené soubory na polici ve výřezu. Čte jen jména a velikosti souborů, ne jejich obsah. / Zářez puts newly downloaded files on the notch shelf. It reads only file names and sizes, not their contents.</string>
+	<key>NSHighResolutionCapable</key>
+	<true/>
+	<key>NSRemindersFullAccessUsageDescription</key>
+	<string>Zářez zobrazuje a odškrtává vaše připomínky. / Zářez shows and completes your reminders.</string>
+	<key>NSRemindersUsageDescription</key>
+	<string>Zářez zobrazuje a odškrtává vaše připomínky. / Zářez shows and completes your reminders.</string>
+	<key>ZarezUpdateURL</key>
+	<string>https://jinyuhel.cz/downloads/zarez/update.json</string>
+</dict>
+</plist>

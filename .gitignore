@@ -1,0 +1,15 @@
+# Sestavení
+.build/
+build/
+build.noindex/
+dist/
+.swiftpm/
+
+# macOS a místní nastavení
+.DS_Store
+.claude/
+*.bak
+*.zarez-backup
+
+# Interní pracovní poznámky
+VYLEPSENI.md

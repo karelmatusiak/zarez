@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zářez – výřez v MacBooku, který něco umí</title>
+<meta name="description" content="Zářez je bezplatná aplikace pro macOS, která z výřezu displeje dělá ovládací panel: hudba, kalendář, úkoly česky, odjezdy MHD, počasí, schránka a soustředění.">
+<link rel="icon" href="favicon.png">
+<style>
+  :root {
+    --bg: #0b0b0d; --card: #16161a; --line: #26262c; --text: #f2f2f4; --muted: #9a9aa3;
+    --accent: #ff8a2a; --accent2: #ee5522; --green: #34c759;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font: 17px/1.55 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif; }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  .wrap { max-width: 1040px; margin: 0 auto; padding: 0 20px; }
+  nav { display: flex; align-items: center; justify-content: space-between; padding: 18px 0; }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 20px; }
+  .brand img { width: 34px; height: 34px; }
+  .lang button { background: none; border: 1px solid var(--line); color: var(--muted); border-radius: 8px;
+                 padding: 4px 10px; cursor: pointer; font: inherit; font-size: 14px; }
+  .lang button.on { color: var(--text); border-color: var(--accent); }
+
+  .hero { text-align: center; padding: 40px 0 30px; }
+  .hero h1 { font-size: clamp(34px, 6vw, 58px); line-height: 1.08; margin: 0 0 16px; letter-spacing: -0.02em; }
+  .hero h1 span { background: linear-gradient(90deg, var(--accent), var(--accent2)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .hero p { color: var(--muted); font-size: 20px; max-width: 680px; margin: 0 auto 28px; }
+  .dl { display: inline-flex; align-items: center; gap: 10px; background: linear-gradient(180deg, var(--accent), var(--accent2));
+        color: #fff; font-weight: 700; padding: 15px 28px; border-radius: 14px; font-size: 18px; box-shadow: 0 10px 30px #ff6a2a44; }
+  .dl:hover { text-decoration: none; filter: brightness(1.06); }
+  .meta { color: var(--muted); font-size: 14px; margin-top: 12px; }
+
+  /* Ukázka výřezu */
+  .demo { margin: 46px auto 10px; max-width: 760px; height: 300px; border-radius: 22px; position: relative; overflow: hidden;
+          background: radial-gradient(120% 120% at 50% 0%, #3a3f52 0%, #16171d 70%); border: 1px solid var(--line); }
+  .notch { position: absolute; left: 50%; top: 0; transform: translateX(-50%); background: #000; width: 190px; height: 32px;
+           border-radius: 0 0 14px 14px; transition: all .45s cubic-bezier(.3,1.3,.5,1); overflow: hidden; }
+  .demo:hover .notch, .demo.open .notch { width: 640px; height: 230px; border-radius: 0 0 30px 30px; }
+  .panel { opacity: 0; transition: opacity .25s .1s; padding: 46px 26px 20px; display: grid; grid-template-columns: 1.1fr 1fr; gap: 22px; text-align: left; font-size: 14px; }
+  .demo:hover .panel, .demo.open .panel { opacity: 1; }
+  .art { width: 86px; height: 86px; border-radius: 14px; background: linear-gradient(135deg, #8e44ad, #3498db); float: left; margin-right: 14px; }
+  .t { font-weight: 700; } .m { color: var(--muted); }
+  .bar { height: 5px; background: #333; border-radius: 3px; margin: 10px 0; } .bar i { display: block; width: 35%; height: 100%; background: #fff; border-radius: 3px; }
+  .day { color: var(--accent); font-weight: 700; }
+  .ev { border-left: 3px solid #e74c3c; padding-left: 8px; margin-top: 8px; }
+  .hint { position: absolute; bottom: 14px; width: 100%; text-align: center; color: var(--muted); font-size: 13px; }
+
+  section { padding: 50px 0; }
+  h2 { font-size: 32px; margin: 0 0 24px; letter-spacing: -0.01em; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 16px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 20px; }
+  .card h3 { margin: 6px 0 6px; font-size: 18px; }
+  .card p { margin: 0; color: var(--muted); font-size: 15px; }
+  .ico { font-size: 26px; }
+  .steps { counter-reset: s; list-style: none; padding: 0; margin: 0; display: grid; gap: 12px; }
+  .steps li { counter-increment: s; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px 16px 16px 58px; position: relative; }
+  .steps li::before { content: counter(s); position: absolute; left: 16px; top: 14px; width: 28px; height: 28px; border-radius: 50%;
+                      background: var(--accent); color: #fff; font-weight: 700; display: grid; place-items: center; font-size: 15px; }
+  code { background: #222; padding: 2px 6px; border-radius: 6px; font-size: 14px; }
+  .small { color: var(--muted); font-size: 14px; }
+  footer { border-top: 1px solid var(--line); padding: 30px 0 50px; color: var(--muted); font-size: 14px; }
+  [data-en] { display: none; }
+  html[lang="en"] [data-cs] { display: none; }
+  html[lang="en"] [data-en] { display: revert; }
+  @media (max-width: 700px) { .panel { grid-template-columns: 1fr; } .demo:hover .notch, .demo.open .notch { width: 92%; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <nav>
+    <div class="brand"><img src="icon.png" alt=""> Zářez</div>
+    <div class="lang"><button id="b-cs" class="on" onclick="setLang('cs')">Čeština</button> <button id="b-en" onclick="setLang('en')">English</button></div>
+  </nav>
+
+  <header class="hero">
+    <h1 data-cs>Výřez v MacBooku,<br>který <span>něco umí</span>.</h1>
+    <h1 data-en>The MacBook notch,<br><span>finally useful</span>.</h1>
+    <p data-cs>Najeďte myší na výřez a máte po ruce hudbu, dnešní schůzky, úkoly, odjezdy MHD, počasí, schránku i časovač. Česky, zdarma a bez účtu.</p>
+    <p data-en>Hover the notch to get music, today's meetings, tasks, transit departures, weather, clipboard and a focus timer. Free, no account.</p>
+    <a class="dl" href="Zarez-1.0.0.dmg">⬇︎ <span data-cs>Stáhnout pro Mac</span><span data-en>Download for Mac</span></a>
+    <div class="meta"><span data-cs>Verze 1.0.0 · macOS 14 a novější · Apple Silicon i Intel · zdarma</span><span data-en>Version 1.0.0 · macOS 14 or later · Apple Silicon &amp; Intel · free</span></div>
+
+    <div class="demo" id="demo">
+      <div class="notch"><div class="panel">
+        <div><div class="art"></div><div class="t">Bangkok</div><div class="m">W&amp;W &amp; Hardwell</div><div class="bar"><i></i></div><div class="m">⏮ &nbsp; ⏸ &nbsp; ⏭</div></div>
+        <div><span class="day" data-cs>Sobota 7. listopadu</span><span class="day" data-en>Saturday 7 November</span> &nbsp;☀️ 8 °C
+          <div class="m" data-cs>🎁 Svátek má Saskie</div><div class="m" data-en>🎁 Czech name day: Saskie</div>
+          <div class="ev"><div class="t" data-cs>Porada týmu</div><div class="t" data-en>Team sync</div><div class="m">10:00–11:00 · Meet</div></div>
+          <div class="m" style="margin-top:8px">🚌 818 → Krnov · <span data-cs>za 6 min</span><span data-en>in 6 min</span></div>
+        </div>
+      </div></div>
+      <div class="hint" data-cs>Najeďte sem myší</div><div class="hint" data-en>Hover here</div>
+    </div>
+  </header>
+
+  <section>
+    <h2 data-cs>Co všechno umí</h2><h2 data-en>What it does</h2>
+    <div class="grid">
+      <div class="card"><div class="ico">🎵</div><h3 data-cs>Hudba</h3><h3 data-en>Music</h3>
+        <p data-cs>Hudba i Spotify: obal alba, ovládání, posuvník. Ve výřezu tančí ekvalizér.</p><p data-en>Music &amp; Spotify: artwork, controls, scrubbing. An equalizer dances in the notch.</p></div>
+      <div class="card"><div class="ico">✅</div><h3 data-cs>Úkoly česky</h3><h3 data-en>Natural-language tasks</h3>
+        <p data-cs>Napište „zubař příští úterý v 16“ nebo „koupit mléko zítra“ – uloží se do Kalendáře či Připomínek.</p><p data-en>Type “dentist next tuesday 4pm” – it lands in Calendar or Reminders. Czech and English.</p></div>
+      <div class="card"><div class="ico">📅</div><h3 data-cs>Dnešek a schůzky</h3><h3 data-en>Today &amp; meetings</h3>
+        <p data-cs>Dnešní události, odpočet do schůzky a tlačítko Připojit pro Meet, Teams a Zoom.</p><p data-en>Today's events, a meeting countdown and a Join button for Meet, Teams and Zoom.</p></div>
+      <div class="card"><div class="ico">🚌</div><h3 data-cs>Odjezdy po celé ČR</h3><h3 data-en>Departures across Czechia</h3>
+        <p data-cs>Autobusy, MHD i vlaky z vaší zastávky, se zpožděním. Upozorní, kdy vyrazit.</p><p data-en>Buses, city transport and trains from your stop, with live delays. Tells you when to leave.</p></div>
+      <div class="card"><div class="ico">🌦️</div><h3 data-cs>Počasí a výstrahy ČHMÚ</h3><h3 data-en>Weather &amp; ČHMÚ warnings</h3>
+        <p data-cs>Teplota pro vaši obec a oficiální výstrahy před bouřkami, vedrem či mrazem.</p><p data-en>Local temperature and official warnings for storms, heat or frost.</p></div>
+      <div class="card"><div class="ico">🎉</div><h3 data-cs>Jmeniny a svátky</h3><h3 data-en>Name days &amp; holidays</h3>
+        <p data-cs>Kdo má dnes svátek, narozeniny z Kontaktů, státní svátky a pracovní dny do termínu.</p><p data-en>Czech name days, birthdays from Contacts, public holidays and workdays to deadlines.</p></div>
+      <div class="card"><div class="ico">📋</div><h3 data-cs>Historie schránky</h3><h3 data-en>Clipboard history</h3>
+        <p data-cs>500 posledních položek, připnuté, hledání. Hesla se nikdy neukládají. ⌥⌘V odkudkoli.</p><p data-en>Last 500 items, pins, search. Passwords are never stored. ⌥⌘V from anywhere.</p></div>
+      <div class="card"><div class="ico">⏱️</div><h3 data-cs>Soustředění</h3><h3 data-en>Focus</h3>
+        <p data-cs>Pomodoro s úkolem, graf za týden, napojení na režim Soustředění.</p><p data-en>Pomodoro with a task, weekly chart, Focus mode via Shortcuts.</p></div>
+      <div class="card"><div class="ico">⌘</div><h3 data-cs>Paleta ⌥⌘K a další</h3><h3 data-en>⌥⌘K palette &amp; more</h3>
+        <p data-cs>Přidat, najít, spustit. Police na soubory, rychlá poznámka, limity Claude Code a Codex.</p><p data-en>Add, find, run. File shelf, quick note, Claude Code &amp; Codex usage limits.</p></div>
+    </div>
+  </section>
+
+  <section>
+    <h2 data-cs>Instalace</h2><h2 data-en>Install</h2>
+    <ol class="steps">
+      <li data-cs>Stáhněte <b>Zarez-1.0.0.dmg</b> a otevřete ho.</li><li data-en>Download <b>Zarez-1.0.0.dmg</b> and open it.</li>
+      <li data-cs>Přetáhněte <b>Zářez</b> do složky <b>Aplikace</b> a spusťte ho.</li><li data-en>Drag <b>Zářez</b> into <b>Applications</b> and launch it.</li>
+      <li data-cs>Otevře se průvodce – pár kliknutími povolíte Kalendář, Připomínky a vkládání ze schránky. Pak stačí najet myší na výřez.</li>
+      <li data-en>A setup guide opens – allow Calendar, Reminders and paste in a few clicks. Then just hover the notch.</li>
+    </ol>
+    <p class="small" data-cs>Nemáte MacBook s výřezem? Na ostatních Macích a externích monitorech se zobrazí černá „pilulka“ uprostřed horního okraje.</p>
+    <p class="small" data-en>No notch? On other Macs and external displays a black “pill” appears at the top centre.</p>
+  </section>
+
+  <section>
+    <h2 data-cs>Soukromí</h2><h2 data-en>Privacy</h2>
+    <div class="card">
+      <p data-cs>Zářez nemá účet, nesbírá žádná data a nic neodesílá autorovi. Kalendář, připomínky, kontakty, schránka i poznámky zůstávají ve vašem Macu (a v iCloudu, pokud ho používáte). Aplikace se připojuje jen k veřejným službám pro data, která si zapnete: počasí (Open-Meteo), výstrahy (ČHMÚ), odjezdy (Transitous, volitelně Golemio) a kontrola nové verze na tomto webu.</p>
+      <p data-en>Zářez has no account, collects no data and sends nothing to its author. Calendar, reminders, contacts, clipboard and notes stay on your Mac (and in iCloud if you use it). The app only contacts public services for data you turn on: weather (Open-Meteo), warnings (ČHMÚ), departures (Transitous, optionally Golemio) and an update check on this website.</p>
+    </div>
+  </section>
+
+  <footer>
+    <p data-cs>Zdroje dat: <a href="https://open-meteo.com/">Open-Meteo</a> (CC BY 4.0) · <a href="https://www.chmi.cz/">ČHMÚ</a> · jízdní řády CIS JŘ přes <a href="https://transitous.org/sources/">Transitous</a> · <a href="https://golemio.cz/">Golemio</a> · <a href="https://www.idos.cz/">IDOS</a>.
+      Zářez je inspirovaný projekty Boring Notch a Cupola, s nimiž nesouvisí.</p>
+    <p data-en>Data sources: <a href="https://open-meteo.com/">Open-Meteo</a> (CC BY 4.0) · <a href="https://www.chmi.cz/">ČHMÚ</a> · CIS JŘ timetables via <a href="https://transitous.org/sources/">Transitous</a> · <a href="https://golemio.cz/">Golemio</a> · <a href="https://www.idos.cz/">IDOS</a>.
+      Zářez is inspired by, but not affiliated with, Boring Notch and Cupola.</p>
+    <p>© 2026 Karel Matusiak</p>
+  </footer>
+</div>
+<script>
+  function setLang(l) {
+    document.documentElement.lang = l;
+    document.getElementById('b-cs').classList.toggle('on', l === 'cs');
+    document.getElementById('b-en').classList.toggle('on', l === 'en');
+    try { localStorage.setItem('zarez-lang', l); } catch (e) {}
+  }
+  let saved = null;
+  try { saved = localStorage.getItem('zarez-lang'); } catch (e) {}
+  setLang(saved || ((navigator.language || 'cs').startsWith('cs') || (navigator.language || '').startsWith('sk') ? 'cs' : 'en'));
+  // Na dotykových zařízeních výřez otevřít klepnutím
+  document.getElementById('demo').addEventListener('click', e => e.currentTarget.classList.toggle('open'));
+</script>
+</body>
+</html>
