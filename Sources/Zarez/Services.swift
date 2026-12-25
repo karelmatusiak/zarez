@@ -5,12 +5,35 @@ import UniformTypeIdentifiers
 
 // MARK: - Přehrávání hudby (Hudba + Spotify přes AppleScript)
 
+/// Spouští AppleScript a drží si přeložené skripty. Používá se jen z jedné sériové fronty
+/// (AppleScript smí běžet mimo hlavní vlákno, jedna instance skriptu ale vždy jen v jednom vlákně).
+final class AppleScriptRunner {
+    private var scripts: [String: NSAppleScript] = [:]
+
+    func run(_ source: String) -> NSAppleEventDescriptor? {
+        let script: NSAppleScript
+        if let cached = scripts[source] { script = cached } else {
+            guard let s = NSAppleScript(source: source) else { return nil }
+            var err: NSDictionary?
+            s.compileAndReturnError(&err)
+            scripts[source] = s
+            script = s
+        }
+        var error: NSDictionary?
+        let result = script.executeAndReturnError(&error)
+        return error == nil ? result : nil
+    }
+}
+
 final class MediaController: ObservableObject {
     enum Source: String {
         case music, spotify
         var appName: String { self == .music ? "Music" : "Spotify" }
         var bundleID: String { self == .music ? "com.apple.Music" : "com.spotify.client" }
     }
+
+    /// Spustí AppleScript a vrátí výsledek (nil = chyba). Volá se vždy na frontě přehrávače, nikdy na hlavním vlákně.
+    typealias ScriptRunner = (String) -> NSAppleEventDescriptor?
 
     @Published private(set) var source: Source?
     @Published private(set) var isPlaying = false
@@ -23,7 +46,22 @@ final class MediaController: ObservableObject {
 
     private var timer: Timer?
     private var lastTrackKey = ""
-    private var scripts: [String: NSAppleScript] = [:]
+
+    /// Všechny dotazy a příkazy pro přehrávač běží postupně na této frontě mimo hlavní vlákno.
+    /// Pomalý nebo zaseknutý přehrávač (čeká se až 2 s) tak nezdrží výřez ani jeho animace.
+    private let queue = DispatchQueue(label: "cz.zarez.media", qos: .userInitiated)
+    private let runScript: ScriptRunner
+    private let isRunning: (Source) -> Bool
+    /// Stav dotazování (jen hlavní vlákno): běží dotaz / po něm se má zeptat znovu.
+    private var polling = false
+    private var pollAgain = false
+    /// Počítadlo příkazů: výsledek dotazu, který začal před posledním příkazem, je zastaralý a zahodí se.
+    private var commandCount = 0
+
+    init(runScript: ScriptRunner? = nil, isRunning: ((Source) -> Bool)? = nil) {
+        self.runScript = runScript ?? AppleScriptRunner().run
+        self.isRunning = isRunning ?? { !NSRunningApplication.runningApplications(withBundleIdentifier: $0.bundleID).isEmpty }
+    }
 
     func start() {
         poll()
@@ -57,28 +95,22 @@ final class MediaController: ObservableObject {
         let playing: Bool, title: String, artist: String, album: String, duration: Double, position: Double
     }
 
-    private func isRunning(_ s: Source) -> Bool {
-        !NSRunningApplication.runningApplications(withBundleIdentifier: s.bundleID).isEmpty
+    /// Skript, který přehrávač nespustí (kdyby mezitím skončil) a nečeká na něj déle než `timeout` sekund
+    /// (výchozí limit Apple Events jsou dvě minuty).
+    static func guarded(_ s: Source, _ body: String, timeout: Int = 2) -> String {
+        """
+        if application "\(s.appName)" is running then
+            with timeout of \(timeout) seconds
+                tell application "\(s.appName)"
+                    \(body)
+                end tell
+            end timeout
+        end if
+        """
     }
 
-    @discardableResult
-    private func run(_ source: String) -> NSAppleEventDescriptor? {
-        let script: NSAppleScript
-        if let cached = scripts[source] { script = cached } else {
-            guard let s = NSAppleScript(source: source) else { return nil }
-            var err: NSDictionary?
-            s.compileAndReturnError(&err)
-            scripts[source] = s
-            script = s
-        }
-        var error: NSDictionary?
-        let result = script.executeAndReturnError(&error)
-        return error == nil ? result : nil
-    }
-
+    /// Běží na frontě přehrávače.
     private func query(_ s: Source) -> State? {
-        // „is running“ aplikaci nespustí (kdyby mezitím skončila) a časový limit nenechá výřez zamrznout,
-        // když přehrávač neodpovídá (výchozí limit Apple Events jsou dvě minuty).
         let src = """
         if application "\(s.appName)" is running then
             try
@@ -96,7 +128,7 @@ final class MediaController: ObservableObject {
         end if
         return {"stopped"}
         """
-        guard let d = run(src), d.numberOfItems >= 6 else { return nil }
+        guard let d = runScript(src), d.numberOfItems >= 6 else { return nil }
         var dur = d.atIndex(5)?.doubleValue ?? 0
         if s == .spotify { dur /= 1000 } // Spotify vrací milisekundy
         return State(
@@ -109,12 +141,32 @@ final class MediaController: ObservableObject {
         )
     }
 
-    private func poll() {
+    /// Zeptat se přehrávačů na stav (volá se z hlavního vlákna). Dotaz běží na pozadí a výsledek se zapíše
+    /// na hlavním vlákně. Když předchozí dotaz ještě běží, další se jen poznamená a spustí se po něm,
+    /// takže se dotazy u zaseknutého přehrávače nehromadí.
+    func poll() {
+        assert(Thread.isMainThread)
+        if polling { pollAgain = true; return }
+        polling = true
         lastPoll = Date()
-        var found: [(Source, State)] = []
-        for s in [Source.spotify, .music] where isRunning(s) {
-            if let st = query(s) { found.append((s, st)) }
+        let running = [Source.spotify, .music].filter(isRunning)
+        let startedAfter = commandCount
+        queue.async { [weak self] in
+            guard let self else { return }
+            var found: [(Source, State)] = []
+            for s in running {
+                if let st = self.query(s) { found.append((s, st)) }
+            }
+            DispatchQueue.main.async {
+                self.polling = false
+                // Mezitím přišel příkaz (play, další skladba…): tenhle stav je starý, platí až další dotaz.
+                if startedAfter == self.commandCount { self.apply(found) }
+                if self.pollAgain { self.pollAgain = false; self.poll() }
+            }
         }
+    }
+
+    private func apply(_ found: [(Source, State)]) {
         guard let (src, st) = found.first(where: { $0.1.playing }) ?? found.first else {
             if source != nil { source = nil; isPlaying = false; title = ""; artist = ""; artwork = nil; lastTrackKey = "" }
             return
@@ -131,37 +183,58 @@ final class MediaController: ObservableObject {
         let key = "\(src.rawValue)|\(st.title)|\(st.artist)|\(st.album)"
         if key != lastTrackKey {
             lastTrackKey = key
-            loadArtwork(src)
+            loadArtwork(src, for: key)
         }
     }
 
-    private func loadArtwork(_ s: Source) {
+    /// Obal načte na pozadí; použije se, jen když mezitím nezačala hrát jiná skladba.
+    private func loadArtwork(_ s: Source, for key: String) {
         artwork = nil
-        switch s {
-        case .music:
-            if let d = run("tell application \"Music\" to get data of artwork 1 of current track") {
-                artwork = NSImage(data: d.data)
+        let setIfCurrent: (NSImage?) -> Void = { [weak self] img in
+            DispatchQueue.main.async {
+                guard let self, self.lastTrackKey == key else { return }
+                self.artwork = img
             }
-        case .spotify:
-            guard let str = run("tell application \"Spotify\" to get artwork url of current track")?.stringValue,
-                  let url = URL(string: str) else { return }
-            URLSession.shared.dataTask(with: url) { [weak self] data, _, _ in
-                guard let data, let img = NSImage(data: data) else { return }
-                DispatchQueue.main.async { self?.artwork = img }
-            }.resume()
+        }
+        let runScript = runScript
+        queue.async {
+            switch s {
+            case .music:
+                let d = runScript(Self.guarded(.music, "return data of artwork 1 of current track", timeout: 3))
+                if let img = d.flatMap({ NSImage(data: $0.data) }) { setIfCurrent(img) }
+            case .spotify:
+                guard let str = runScript(Self.guarded(.spotify, "return artwork url of current track"))?.stringValue,
+                      let url = URL(string: str) else { return }
+                URLSession.shared.dataTask(with: url) { data, _, _ in
+                    guard let data, let img = NSImage(data: data) else { return }
+                    setIfCurrent(img)
+                }.resume()
+            }
         }
     }
 
     private func command(_ cmd: String) {
         guard let s = source else { return }
-        run("tell application \"\(s.appName)\" to \(cmd)")
+        commandCount += 1
+        let script = Self.guarded(s, cmd)
+        let runScript = runScript
+        queue.async { _ = runScript(script) }
+        // Dotaz se zařadí na stejnou frontu až za příkaz, takže už uvidí nový stav.
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { [weak self] in self?.poll() }
     }
 
-    func playPause() { command("playpause") }
+    func playPause() {
+        guard source != nil else { return }
+        isPlaying.toggle()          // tlačítko reaguje hned, dotaz pak stav potvrdí
+        command("playpause")
+    }
     func next() { command("next track") }
     func previous() { command("previous track") }
-    func seek(to seconds: Double) { command("set player position to \(Int(seconds))") }
+    func seek(to seconds: Double) {
+        guard source != nil else { return }
+        position = seconds
+        command("set player position to \(Int(seconds))")
+    }
 
     func openPlayer(_ s: Source) {
         if let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: s.bundleID) {
