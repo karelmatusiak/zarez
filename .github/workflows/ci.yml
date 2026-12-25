@@ -1,0 +1,40 @@
+# Automatická kontrola: každý push a pull request Zářez sestaví a spustí testy.
+# Testy, které potřebují vydané DMG, nainstalovanou aplikaci nebo internet, se tu samy přeskočí.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Sestavení a testy
+    runs-on: xcode-27
+    timeout-minutes: 30
+    env:
+      # Stejné Xcode jako při vývoji (27.3)
+      DEVELOPER_DIR: /Applications/Xcode_27.3.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Verze nástrojů
+        run: |
+          xcodebuild -version
+          swift --version
+
+      - name: Testy (ladicí sestavení s vývojovými pomůckami)
+        run: swift test
+
+      - name: Sestavení vydání (bez vývojových pomůcek)
+        run: swift build -c release

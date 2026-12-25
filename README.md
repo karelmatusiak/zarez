@@ -62,6 +62,18 @@ open "build.noindex/Zářez.app"
 
 Při prvním spuštění se macOS zeptá na povolení ovládat aplikace Hudba / Spotify. Je potřeba pro zobrazení přehrávané skladby.
 
+### Testy
+
+```bash
+swift test
+```
+
+Testy jsou v `Tests/ZarezTests`. Vše vykreslují mimo obrazovku, neotevírají okna a nesahají na tvoje nastavení, schránku ani mikrofon. Na GitHubu je po každém pushi spouští [automatická kontrola](.github/workflows/ci.yml).
+
+- Bez internetu: testy, které volají skutečné služby (ČNB, OTE, dopravci…), se spustí jen s `ZAREZ_LIVE_TESTS=1`.
+- Vykreslené obrazovky se ukládají do dočasné složky, jinam je pošle `ZAREZ_RENDER_DIR=/cesta`.
+- Kontroly vydání potřebují `dist/Zarez-<verze>.dmg` (nebo `ZAREZ_TEST_DMG`) a nainstalovaný Zářez. Bez nich se přeskočí. `update.json` webu se kontroluje jen s `ZAREZ_WEB_DOWNLOADS=/cesta/ke/složce`.
+
 ## Struktura
 
 Vše je v `Sources/Zarez`:
