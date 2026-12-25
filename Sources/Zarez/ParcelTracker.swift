@@ -343,7 +343,9 @@ final class ParcelTracker: ObservableObject {
         switch p.phase {
         case .ready:
             if let until = p.storedUntil, let date = ElectricityPrices.startOfDay(String(until.prefix(10))) {
-                return l.t("parcel.readyUntil", date.formatted(.dateTime.day().month(.defaultDigits).locale(l.locale)))
+                // Pražské datum vypsané v pražském čase (jinak by západně od Prahy vyšlo o den dřív).
+                let style = Date.FormatStyle(timeZone: ElectricityPrices.prague).day().month(.defaultDigits).locale(l.locale)
+                return l.t("parcel.readyUntil", date.formatted(style))
             }
             return l.t("parcel.ready")
         case .unknown:

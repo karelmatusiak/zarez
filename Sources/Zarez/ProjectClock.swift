@@ -148,7 +148,7 @@ final class ProjectClock: ObservableObject {
             entries.append(e)
             added = e
         }
-        prune()
+        prune(now: finish)
         save()
         return added
     }

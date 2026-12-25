@@ -258,8 +258,10 @@ final class ExchangeRates: ObservableObject {
     static func shortDay(_ validFor: String, locale: Locale) -> String {
         let p = DateFormatter()
         p.dateFormat = "yyyy-MM-dd"
-        p.timeZone = TimeZone(identifier: "Europe/Prague")
+        let prague = TimeZone(identifier: "Europe/Prague")!
+        p.timeZone = prague
         guard let date = p.date(from: validFor) else { return validFor }
-        return date.formatted(.dateTime.day().month(.defaultDigits).locale(locale))
+        // Pražská půlnoc vypsaná v pražském čase, jinak by Mac západně od Prahy ukázal předchozí den.
+        return date.formatted(Date.FormatStyle(timeZone: prague).day().month(.defaultDigits).locale(locale))
     }
 }
